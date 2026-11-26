@@ -57,16 +57,16 @@ private:
         if (d == target_disk) continue;
 
         int pdisk = s % num_disks_;
-        char buf[4096] = {0};
+        std::vector<char> buf(block_size_, 0);
         
         if (d == pdisk) {
           // This disk holds parity for this stripe
-          read_physical(d, s, buf);
+          read_physical(d, s, buf.data());
         } else {
           // Determine position of this data disk within the stripe
           int dp = (d < pdisk) ? d : (d - 1);
           if (dp < num_disks_ - 1) {
-            read_physical(d, s, buf);
+            read_physical(d, s, buf.data());
           }
         }
         
@@ -138,6 +138,8 @@ public:
       disk_failed_[drive_id] = true;
       reconstruct_disk(drive_id);
     } else if (event_type_ == EventType::REPLACED) {
+      // Reset failed status for replaced disk
+      disk_failed_[drive_id] = false;
       // Clear cache for replaced disk and reconstruct from remaining disks
       for (int b = 0; b < blocks_per_drive_; b++) {
         std::memset(cache_[drive_id][b].data(), 0, block_size_);
